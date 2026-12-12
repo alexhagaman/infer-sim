@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>infer-sim</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>infer-sim</h1>
+      <p class="subtitle">LLM KV-cache VRAM sizing, quantization &amp; model-routing cost simulator</p>
+    </div>
+    <div class="controls">
+      <select id="model" aria-label="Model size">
+        <option value="8b">8B (32L · 8 KV heads)</option>
+        <option value="32b">32B (64L · 8 KV heads)</option>
+        <option value="70b" selected>70B (80L · 8 KV heads)</option>
+      </select>
+      <select id="precision" aria-label="Precision">
+        <option value="fp16">FP16 / BF16</option>
+        <option value="int8">INT8</option>
+        <option value="int4" selected>INT4</option>
+      </select>
+      <select id="gpu" aria-label="Target GPU">
+        <option value="l4">1× L4 (24 GB)</option>
+        <option value="a100">1× A100 (80 GB)</option>
+        <option value="h100" selected>1× H100 (80 GB)</option>
+        <option value="4xh100">4× H100 (320 GB)</option>
+      </select>
+    </div>
+  </header>
+
+  <section class="sliders">
+    <label class="ctrl">Context Length: <strong id="seq-val">8192</strong>
+      <input id="seq-len" type="range" min="1024" max="32768" step="1024" value="8192" />
+    </label>
+    <label class="ctrl">Batch Size: <strong id="batch-val">8</strong>
+      <input id="batch-size" type="range" min="1" max="64" step="1" value="8" />
+    </label>
+    <label class="ctrl">Router % to 8B: <strong id="route-val">70%</strong>
+      <input id="route-pct" type="range" min="0" max="100" step="5" value="70" />
+    </label>
+  </section>
+
+  <section id="scorecard" class="scorecard"></section>
+
+  <section class="grid">
+    <div class="panel">
+      <div class="panel-title">VRAM Footprint vs. GPU Capacity</div>
+      <div id="vram-view" class="panel-body"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Cost vs. Quality Routing Pareto</div>
+      <div id="pareto-view" class="panel-body"></div>
+    </div>
+  </section>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
