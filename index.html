@@ -3,27 +3,34 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" href="data:," />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <title>infer-sim</title>
   <link rel="stylesheet" href="./src/style.css" />
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 </head>
 <body>
   <header>
     <div>
       <h1>infer-sim</h1>
-      <p class="subtitle">LLM KV-cache VRAM sizing, quantization &amp; model-routing cost simulator</p>
+      <p class="subtitle">LLM KV-cache VRAM sizing, GQA/FP8 quantization &amp; routing cost estimator</p>
     </div>
     <div class="controls">
       <select id="model" aria-label="Model size">
-        <option value="8b">8B (32L · 8 KV heads)</option>
-        <option value="32b">32B (64L · 8 KV heads)</option>
-        <option value="70b" selected>70B (80L · 8 KV heads)</option>
+        <option value="8b">8B (32L · 32Q / 8KV)</option>
+        <option value="32b">32B (64L · 40Q / 8KV)</option>
+        <option value="70b" selected>70B (80L · 64Q / 8KV)</option>
       </select>
-      <select id="precision" aria-label="Precision">
-        <option value="fp16">FP16 / BF16</option>
-        <option value="int8">INT8</option>
-        <option value="int4" selected>INT4</option>
+      <select id="precision" aria-label="Weight precision">
+        <option value="fp16">Weights: FP16</option>
+        <option value="int8">Weights: INT8</option>
+        <option value="int4" selected>Weights: INT4</option>
+      </select>
+      <select id="kv-precision" aria-label="KV-cache precision">
+        <option value="fp16" selected>KV: FP16</option>
+        <option value="fp8">KV: FP8</option>
+      </select>
+      <select id="attn" aria-label="Attention architecture">
+        <option value="gqa" selected>GQA (Grouped)</option>
+        <option value="mha">MHA (Full Heads)</option>
       </select>
       <select id="gpu" aria-label="Target GPU">
         <option value="l4">1× L4 (24 GB)</option>
@@ -35,14 +42,20 @@
   </header>
 
   <section class="sliders">
-    <label class="ctrl">Context Length: <strong id="seq-val">8192</strong>
+    <label class="ctrl">Context: <strong id="seq-val">8192</strong>
       <input id="seq-len" type="range" min="1024" max="32768" step="1024" value="8192" />
     </label>
-    <label class="ctrl">Batch Size: <strong id="batch-val">8</strong>
+    <label class="ctrl">Batch: <strong id="batch-val">8</strong>
       <input id="batch-size" type="range" min="1" max="64" step="1" value="8" />
     </label>
     <label class="ctrl">Router % to 8B: <strong id="route-val">70%</strong>
       <input id="route-pct" type="range" min="0" max="100" step="5" value="70" />
+    </label>
+    <label class="ctrl">Req/Day
+      <input id="req-day" type="number" min="100" step="1000" value="50000" />
+    </label>
+    <label class="ctrl">Avg Tokens/Req
+      <input id="tok-req" type="number" min="50" step="100" value="1500" />
     </label>
   </section>
 
@@ -57,6 +70,11 @@
       <div class="panel-title">Cost vs. Quality Routing Pareto</div>
       <div id="pareto-view" class="panel-body"></div>
     </div>
+  </section>
+
+  <section id="cost-panel" class="panel cost-panel">
+    <div class="panel-title">Projected Monthly Cloud Spend (30 Days)</div>
+    <div id="cost-view" class="panel-body cost-grid"></div>
   </section>
 
   <script type="module" src="./src/main.js"></script>

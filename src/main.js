@@ -1,8 +1,10 @@
-import { MODELS, computeVram, computeRoutingPoint } from "./serving.js";
+import { MODELS, computeVram, computeRoutingPoint, computeMonthlyCost } from "./serving.js";
 
 const els = {
   model: document.getElementById("model"),
   precision: document.getElementById("precision"),
+  kvPrecision: document.getElementById("kv-precision"),
+  attn: document.getElementById("attn"),
   gpu: document.getElementById("gpu"),
   seqLen: document.getElementById("seq-len"),
   seqVal: document.getElementById("seq-val"),
@@ -10,10 +12,15 @@ const els = {
   batchVal: document.getElementById("batch-val"),
   routePct: document.getElementById("route-pct"),
   routeVal: document.getElementById("route-val"),
+  reqDay: document.getElementById("req-day"),
+  tokReq: document.getElementById("tok-req"),
   scorecard: document.getElementById("scorecard"),
   vramView: document.getElementById("vram-view"),
   paretoView: document.getElementById("pareto-view"),
+  costView: document.getElementById("cost-view"),
 };
+
+const fmtUsd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 function renderVramSvg(v) {
   const w = 380, h = 190, pad = 28;
@@ -38,7 +45,7 @@ function renderVramSvg(v) {
     </svg>
     <div class="legend">
       <span style="color:#6495ED">■ Weights (${v.weightsGb.toFixed(1)} GB)</span>
-      <span style="color:#00BCD4">■ KV-Cache (${v.kvGb.toFixed(1)} GB)</span>
+      <span style="color:#00BCD4">■ KV-Cache (${v.kvGb.toFixed(1)} GB · ${v.activeKvHeads}h)</span>
       <span style="color:#D8FF00">■ Overhead (${v.overheadGb.toFixed(1)} GB)</span>
     </div>
   `;
@@ -83,21 +90,39 @@ function render() {
   els.batchVal.textContent = String(batchSize);
   els.routeVal.textContent = `${routePct}%`;
 
-  const v = computeVram(els.model.value, els.precision.value, seqLen, batchSize, els.gpu.value);
+  const v = computeVram(
+    els.model.value,
+    els.precision.value,
+    seqLen,
+    batchSize,
+    els.gpu.value,
+    els.attn.value,
+    els.kvPrecision.value
+  );
   const routerPt = computeRoutingPoint(routePct);
+  const cost = computeMonthlyCost(Number(els.reqDay.value), Number(els.tokReq.value), routerPt.cost);
 
   els.scorecard.innerHTML = `
     <span>Total VRAM: <strong>${v.totalGb.toFixed(1)} GB</strong></span>
     <span>Status: <strong class="${v.fits ? "fit-ok" : "fit-oom"}">${v.fits ? "FITS GPU" : "OOM"}</strong></span>
+    <span>KV Savings vs MHA FP16: <strong>${v.kvSavingsPct.toFixed(0)}%</strong></span>
     <span>Est. Throughput: <strong>${v.estTokPerSec.toFixed(0)} tok/s</strong></span>
     <span>Routed Cost: <strong>$${routerPt.cost.toFixed(2)} / 1M</strong></span>
   `;
 
   els.vramView.innerHTML = renderVramSvg(v);
   els.paretoView.innerHTML = renderParetoSvg(routerPt);
+  els.costView.innerHTML = `
+    <div class="cost-card"><span>Monthly Volume</span><strong>${cost.monthlyTokensM.toFixed(1)}M tok</strong></div>
+    <div class="cost-card"><span>Unrouted 70B Baseline</span><strong>${fmtUsd(cost.baselineSpend)}/mo</strong></div>
+    <div class="cost-card"><span>Routed Spend (${routePct}% 8B)</span><strong>${fmtUsd(cost.routedSpend)}/mo</strong></div>
+    <div class="cost-card savings"><span>Estimated Savings</span><strong>${fmtUsd(cost.savings)}/mo (${cost.savingsPct.toFixed(0)}%)</strong></div>
+  `;
 }
 
-[els.model, els.precision, els.gpu, els.seqLen, els.batchSize, els.routePct].forEach((el) =>
-  el.addEventListener("input", render)
-);
+[
+  els.model, els.precision, els.kvPrecision, els.attn, els.gpu,
+  els.seqLen, els.batchSize, els.routePct, els.reqDay, els.tokReq,
+].forEach((el) => el.addEventListener("input", render));
+
 render();
